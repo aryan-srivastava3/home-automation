@@ -1,0 +1,271 @@
+
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: var(--font-sans); }
+  .dashboard { padding: 1rem 0; display: flex; flex-direction: column; gap: 16px; }
+  .row { display: grid; gap: 16px; }
+  .row-2 { grid-template-columns: 1fr 1fr; }
+  .row-3 { grid-template-columns: 1fr 1fr 1fr; }
+  .card { background: var(--color-background-primary); border: 0.5px solid var(--color-border-tertiary); border-radius: var(--border-radius-lg); padding: 1rem 1.25rem; }
+  .card-title { font-size: 13px; font-weight: 500; color: var(--color-text-secondary); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 12px; display: flex; align-items: center; gap: 6px; }
+  .camera-frame { background: #0a0a0a; border-radius: 8px; aspect-ratio: 16/9; position: relative; overflow: hidden; display: flex; align-items: center; justify-content: center; }
+  .camera-frame canvas { width: 100%; height: 100%; display: block; }
+  .cam-overlay { position: absolute; top: 8px; left: 8px; display: flex; gap: 6px; }
+  .cam-badge { background: rgba(0,0,0,0.6); color: #eee; font-size: 11px; padding: 3px 8px; border-radius: 20px; display: flex; align-items: center; gap: 4px; }
+  .live-dot { width: 6px; height: 6px; border-radius: 50%; background: #e74c3c; animation: pulse 1.2s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
+  .cam-info { position: absolute; bottom: 8px; right: 8px; background: rgba(0,0,0,0.6); color: #aaa; font-size: 10px; padding: 3px 8px; border-radius: 20px; }
+  .light-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .light-btn { border: 0.5px solid var(--color-border-secondary); border-radius: var(--border-radius-md); padding: 12px; cursor: pointer; background: var(--color-background-secondary); transition: all 0.18s ease; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+  .light-btn:hover { border-color: var(--color-border-primary); background: var(--color-background-tertiary); }
+  .light-btn.on { background: #FAEEDA; border-color: #EF9F27; }
+  .light-btn.on .light-icon { color: #BA7517; }
+  .light-btn.on .light-label { color: #633806; }
+  .light-btn.on .light-status { color: #854F0B; background: #FAC775; }
+  .light-icon { font-size: 22px; color: var(--color-text-tertiary); transition: color 0.18s; }
+  .light-label { font-size: 13px; font-weight: 500; color: var(--color-text-primary); }
+  .light-status { font-size: 11px; padding: 2px 8px; border-radius: 20px; background: var(--color-background-tertiary); color: var(--color-text-secondary); }
+  .metric-row { display: flex; flex-direction: column; gap: 8px; }
+  .metric { background: var(--color-background-secondary); border-radius: var(--border-radius-md); padding: 10px 14px; display: flex; justify-content: space-between; align-items: center; }
+  .metric-label { font-size: 13px; color: var(--color-text-secondary); display: flex; align-items: center; gap: 6px; }
+  .metric-value { font-size: 15px; font-weight: 500; color: var(--color-text-primary); }
+  .status-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+  .dot-green { background: #1D9E75; }
+  .dot-red { background: #E24B4A; }
+  .dot-amber { background: #EF9F27; }
+  .scene-row { display: flex; gap: 8px; flex-wrap: wrap; }
+  .scene-btn { border: 0.5px solid var(--color-border-secondary); border-radius: var(--border-radius-md); padding: 7px 14px; font-size: 13px; cursor: pointer; background: transparent; color: var(--color-text-primary); transition: all 0.15s; display: flex; align-items: center; gap: 6px; }
+  .scene-btn:hover { background: var(--color-background-secondary); }
+  .scene-btn.active { background: #E6F1FB; border-color: #378ADD; color: #0C447C; }
+  .all-on-btn { width: 100%; padding: 10px; border-radius: var(--border-radius-md); border: 0.5px solid var(--color-border-secondary); background: transparent; cursor: pointer; font-size: 13px; font-weight: 500; color: var(--color-text-primary); transition: all 0.15s; margin-top: 4px; display: flex; align-items: center; justify-content: center; gap: 6px; }
+  .all-on-btn:hover { background: var(--color-background-secondary); }
+  .log-box { background: var(--color-background-secondary); border-radius: 8px; padding: 10px 12px; font-family: var(--font-mono); font-size: 11px; color: var(--color-text-secondary); max-height: 110px; overflow-y: auto; display: flex; flex-direction: column; gap: 3px; }
+  .log-entry { display: flex; gap: 8px; }
+  .log-time { color: var(--color-text-tertiary); min-width: 54px; }
+  .log-msg { color: var(--color-text-secondary); }
+  .log-msg.on { color: #1D9E75; }
+  .log-msg.off { color: #E24B4A; }
+  .section-label { font-size: 13px; color: var(--color-text-secondary); margin-bottom: 8px; }
+  .brightness-row { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
+  .brightness-row label { font-size: 13px; color: var(--color-text-secondary); white-space: nowrap; }
+  .brightness-row input[type=range] { flex: 1; }
+  .brightness-row span { font-size: 13px; font-weight: 500; min-width: 36px; text-align: right; }
+</style>
+<h2 class="sr-only">ESP-CAM dashboard with live camera feed and light controls</h2>
+<div class="dashboard">
+  <div class="row" style="grid-template-columns: 3fr 2fr;">
+    <div class="card">
+      <div class="card-title"><i class="ti ti-camera" aria-hidden="true"></i> live feed</div>
+      <div class="camera-frame">
+        <canvas id="camCanvas" width="640" height="360"></canvas>
+        <div class="cam-overlay">
+          <div class="cam-badge"><span class="live-dot"></span> LIVE</div>
+          <div class="cam-badge" id="motionBadge" style="display:none;background:rgba(180,50,50,0.8);"><i class="ti ti-run" style="font-size:12px"></i> motion</div>
+        </div>
+        <div class="cam-info" id="camTime">00:00:00</div>
+      </div>
+      <div class="row row-3" style="margin-top:12px;">
+        <div class="metric"><span class="metric-label"><i class="ti ti-thermometer" aria-hidden="true"></i> temp</span><span class="metric-value" id="tempVal">--°C</span></div>
+        <div class="metric"><span class="metric-label"><i class="ti ti-droplet" aria-hidden="true"></i> humid</span><span class="metric-value" id="humidVal">--%</span></div>
+        <div class="metric"><span class="metric-label"><i class="ti ti-wifi" aria-hidden="true"></i> signal</span><span class="metric-value" id="rssiVal">--</span></div>
+      </div>
+    </div>
+    <div style="display:flex; flex-direction:column; gap:16px;">
+      <div class="card">
+        <div class="card-title"><i class="ti ti-bulb" aria-hidden="true"></i> lights</div>
+        <div class="light-grid" id="lightGrid"></div>
+        <button class="all-on-btn" id="allOnBtn"><i class="ti ti-bulb" aria-hidden="true"></i> all on</button>
+        <button class="all-on-btn" id="allOffBtn" style="margin-top:4px;"><i class="ti ti-bulb-off" aria-hidden="true"></i> all off</button>
+      </div>
+      <div class="card">
+        <div class="card-title"><i class="ti ti-adjustments-horizontal" aria-hidden="true"></i> scenes</div>
+        <div class="scene-row" id="sceneRow"></div>
+        <div class="brightness-row">
+          <label><i class="ti ti-sun" style="font-size:15px;vertical-align:-2px" aria-hidden="true"></i> brightness</label>
+          <input type="range" id="brightnessSlider" min="0" max="100" value="80" step="1">
+          <span id="brightnessVal">80%</span>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="row row-2">
+    <div class="card">
+      <div class="card-title"><i class="ti ti-activity" aria-hidden="true"></i> system status</div>
+      <div class="metric-row" id="statusList"></div>
+    </div>
+    <div class="card">
+      <div class="card-title"><i class="ti ti-list" aria-hidden="true"></i> activity log</div>
+      <div class="log-box" id="logBox"></div>
+    </div>
+  </div>
+</div>
+<script>
+const lights = [
+  { id:'l1', label:'Room A', zone:'living' },
+  { id:'l2', label:'Room B', zone:'bedroom' },
+  { id:'l3', label:'Hallway', zone:'hall' },
+  { id:'l4', label:'Porch', zone:'outdoor' },
+];
+const state = { lights: {l1:false, l2:false, l3:true, l4:false}, brightness: 80, scene: null };
+const scenes = [
+  { id:'night', label:'night', icon:'ti-moon', preset:{l1:false,l2:true,l3:false,l4:false} },
+  { id:'work', label:'work', icon:'ti-device-laptop', preset:{l1:true,l2:false,l3:true,l4:false} },
+  { id:'away', label:'away', icon:'ti-home-off', preset:{l1:false,l2:false,l3:false,l4:true} },
+  { id:'all', label:'party', icon:'ti-confetti', preset:{l1:true,l2:true,l3:true,l4:true} },
+];
+const logs = [];
+function addLog(msg, cls='') {
+  const now = new Date();
+  const t = `${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}:${String(now.getSeconds()).padStart(2,'0')}`;
+  logs.unshift({t, msg, cls});
+  if(logs.length > 30) logs.pop();
+  renderLog();
+}
+function renderLog() {
+  const box = document.getElementById('logBox');
+  box.innerHTML = logs.map(l=>`<div class="log-entry"><span class="log-time">${l.t}</span><span class="log-msg ${l.cls}">${l.msg}</span></div>`).join('');
+}
+function renderLights() {
+  const grid = document.getElementById('lightGrid');
+  grid.innerHTML = lights.map(l => {
+    const on = state.lights[l.id];
+    return `<button class="light-btn ${on?'on':''}" onclick="toggleLight('${l.id}')">
+      <i class="ti ${on?'ti-bulb':'ti-bulb-off'} light-icon" aria-hidden="true"></i>
+      <span class="light-label">${l.label}</span>
+      <span class="light-status">${on?'on':'off'}</span>
+    </button>`;
+  }).join('');
+}
+function renderScenes() {
+  const row = document.getElementById('sceneRow');
+  row.innerHTML = scenes.map(s=>`<button class="scene-btn ${state.scene===s.id?'active':''}" onclick="applyScene('${s.id}')"><i class="ti ${s.icon}" aria-hidden="true"></i>${s.label}</button>`).join('');
+}
+function renderStatus() {
+  const on = lights.filter(l=>state.lights[l.id]).length;
+  const items = [
+    { label:'ESP-CAM', value:'connected', dot:'dot-green' },
+    { label:'lights on', value:`${on} / ${lights.length}`, dot: on>0?'dot-amber':'dot-green' },
+    { label:'motion', value: motionActive ? 'detected' : 'clear', dot: motionActive?'dot-red':'dot-green' },
+    { label:'uptime', value: formatUptime(), dot:'dot-green' },
+  ];
+  document.getElementById('statusList').innerHTML = items.map(i=>`
+    <div class="metric">
+      <span class="metric-label"><span class="status-dot ${i.dot}"></span>${i.label}</span>
+      <span class="metric-value">${i.value}</span>
+    </div>`).join('');
+}
+function toggleLight(id) {
+  state.lights[id] = !state.lights[id];
+  state.scene = null;
+  const l = lights.find(x=>x.id===id);
+  addLog(`${l.label} turned ${state.lights[id]?'on':'off'}`, state.lights[id]?'on':'off');
+  renderLights(); renderScenes(); renderStatus();
+}
+function applyScene(id) {
+  const s = scenes.find(x=>x.id===id);
+  Object.assign(state.lights, s.preset);
+  state.scene = id;
+  addLog(`Scene "${s.label}" activated`);
+  renderLights(); renderScenes(); renderStatus();
+}
+document.getElementById('allOnBtn').onclick = () => {
+  lights.forEach(l=>state.lights[l.id]=true); state.scene=null;
+  addLog('All lights turned on','on');
+  renderLights(); renderScenes(); renderStatus();
+};
+document.getElementById('allOffBtn').onclick = () => {
+  lights.forEach(l=>state.lights[l.id]=false); state.scene=null;
+  addLog('All lights turned off','off');
+  renderLights(); renderScenes(); renderStatus();
+};
+document.getElementById('brightnessSlider').oninput = function() {
+  state.brightness = parseInt(this.value);
+  document.getElementById('brightnessVal').textContent = state.brightness + '%';
+};
+let startTime = Date.now();
+let motionActive = false;
+let motionTimer = null;
+function formatUptime() {
+  const s = Math.floor((Date.now()-startTime)/1000);
+  const h = Math.floor(s/3600), m = Math.floor((s%3600)/60), sec = s%60;
+  return `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}:${String(sec).padStart(2,'0')}`;
+}
+const canvas = document.getElementById('camCanvas');
+const ctx = canvas.getContext('2d');
+let frame = 0;
+const blobs = Array.from({length:8},()=>({x:Math.random()*640,y:Math.random()*360,vx:(Math.random()-0.5)*0.6,vy:(Math.random()-0.5)*0.4,r:18+Math.random()*30,g:80+Math.random()*80}));
+function drawCamera() {
+  frame++;
+  ctx.fillStyle = '#0c0c10';
+  ctx.fillRect(0,0,640,360);
+  const lightOn = lights.some(l=>state.lights[l.id]);
+  const brightness = state.brightness/100;
+  const ambient = lightOn ? brightness*0.55 : 0.06;
+  blobs.forEach(b => {
+    b.x += b.vx + Math.sin(frame*0.013+b.r)*0.25;
+    b.y += b.vy + Math.cos(frame*0.011+b.r)*0.18;
+    if(b.x<0||b.x>640) b.vx*=-1;
+    if(b.y<0||b.y>360) b.vy*=-1;
+    const col = lightOn ? `rgba(${160+b.g},${130+b.g*0.5},${60},${ambient*0.25})` : `rgba(30,40,60,${ambient*0.6})`;
+    ctx.beginPath(); ctx.arc(b.x,b.y,b.r*1.8,0,Math.PI*2); ctx.fillStyle=col; ctx.fill();
+  });
+  ctx.fillStyle = lightOn ? `rgba(255,230,170,${ambient*0.18})` : 'transparent';
+  ctx.fillRect(0,0,640,360);
+  const noiseAmt = lightOn ? 0.03 : 0.09;
+  for(let i=0;i<400;i++){
+    const px=Math.random()*640, py=Math.random()*360, v=Math.random()*noiseAmt;
+    ctx.fillStyle=`rgba(255,255,255,${v})`;ctx.fillRect(px,py,1,1);
+  }
+  if(lightOn){
+    ctx.strokeStyle=`rgba(255,220,100,${ambient*0.15})`;
+    ctx.lineWidth=1;
+    for(let y=0;y<360;y+=18){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(640,y);ctx.stroke();}
+  } else {
+    for(let y=0;y<360;y+=3){ctx.fillStyle=`rgba(0,0,0,${Math.random()*0.04})`;ctx.fillRect(0,y,640,2);}
+  }
+  const infoAlpha = lightOn ? 0.9 : 0.6;
+  ctx.fillStyle=`rgba(100,255,100,${infoAlpha*0.15})`;
+  ctx.font='9px monospace'; ctx.fillStyle=`rgba(100,255,100,${infoAlpha*0.5})`;
+  const ts = new Date().toLocaleTimeString(); ctx.fillText(ts,8,348);
+  ctx.fillText('ESPCAM-01  1920x1080',180,348);
+  ctx.fillText(`FPS: ${(28+Math.round(Math.random()*4))}`,500,348);
+  if(motionActive){
+    ctx.strokeStyle='rgba(220,50,50,0.8)'; ctx.lineWidth=2;
+    ctx.strokeRect(200+Math.sin(frame*0.1)*4, 80+Math.cos(frame*0.08)*3, 240, 180);
+    ctx.font='11px monospace'; ctx.fillStyle='rgba(220,80,80,0.9)';
+    ctx.fillText('MOTION DETECTED', 216, 76);
+  }
+  requestAnimationFrame(drawCamera);
+}
+function updateSensorData() {
+  const t = (22 + Math.sin(Date.now()*0.0003)*2 + Math.random()*0.4).toFixed(1);
+  const h = (55 + Math.cos(Date.now()*0.0002)*5 + Math.random()*1).toFixed(0);
+  const rssi = (-50 - Math.floor(Math.random()*20));
+  document.getElementById('tempVal').textContent = t + '°C';
+  document.getElementById('humidVal').textContent = h + '%';
+  document.getElementById('rssiVal').textContent = rssi + ' dBm';
+  document.getElementById('camTime').textContent = new Date().toLocaleTimeString();
+}
+function triggerMotion() {
+  if(Math.random() < 0.04 && !motionActive) {
+    motionActive = true;
+    document.getElementById('motionBadge').style.display='flex';
+    addLog('⚠ Motion detected in frame','off');
+    renderStatus();
+    if(motionTimer) clearTimeout(motionTimer);
+    motionTimer = setTimeout(()=>{
+      motionActive=false;
+      document.getElementById('motionBadge').style.display='none';
+      renderStatus();
+    }, 3500);
+  }
+}
+addLog('System online','on');
+addLog('ESP-CAM connected','on');
+addLog('Room B turned on','on');
+renderLights(); renderScenes(); renderStatus();
+drawCamera();
+setInterval(updateSensorData, 1200);
+setInterval(triggerMotion, 2000);
+setInterval(renderStatus, 1000);
+</script>
